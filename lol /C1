@@ -1,0 +1,124 @@
+1.-Utilizando la colección cursos, calcula cuántos cursos está cursando cada estudiante en total. El resultado debe mostrar el nombre del estudiante y el conteo de sus cursos.
+  db.cursos.aggregate([
+  { $unwind: "$estudiantes" },
+  {
+    $group: {
+      _id: "$estudiantes",
+      totalCursos: { $sum: 1 }
+    }
+  }
+])
+---
+  
+2.-Encuentra aquellas categorías en la colección ventas que hayan acumulado un monto total de ventas superior a 100, pero tomando en cuenta únicamente las ventas realizadas a partir del 1 de febrero de 2025.
+  db.ventas.aggregate([
+  { $match: { fecha: { $gte: new Date("2025-02-01") } } },
+  {
+    $group: {
+      _id: "$categoria",
+      montoTotal: { $sum: "$monto" }
+    }
+  },
+  { $match: { montoTotal: { $gt: 100 } } }
+])
+---
+  
+3.- Escribe una agregación en la colección pedidos que traiga la información de sus clientes (desde la colección usuarios) utilizando el campo clienteId, pero que solo devuelva los pedidos cuyos clientes vivan en "Madrid".
+
+db.pedidos.aggregate([
+  {
+    $lookup: {
+      from: "usuarios",
+      localField: "clienteId",
+      foreignField: "_id",
+      as: "datos_cliente"
+    }
+  },
+  { $match: { "datos_cliente.direccion.ciudad": "Madrid" } }
+])
+---
+
+ 4.- Modifica la salida de la colección empleados mediante una agregación para que devuelva el nombre, el salario y un campo nuevo llamado rangoSalarial. Si el salario es mayor o igual a 2500 debe decir "Alto", de lo contrario debe decir "Estándar".
+
+db.empleados.aggregate([
+  {
+    $project: {
+      nombre: 1,
+      salario: 1,
+      rangoSalarial: {
+        $cond: {
+          if: { $gte: ["$salario", 2500] },
+          then: "Alto",
+          else: "Estándar"
+        }
+      }
+    }
+  }
+])
+
+----
+
+5.-  En la colección pedidos, el documento con _id: 1 tiene un arreglo de varios productos. Escribe una agregación que devuelva este pedido, pero que filtre el arreglo productos para que solo contenga los artículos cuyo nombre sea "Laptop".
+
+db.pedidos.aggregate([
+  { $match: { _id: 1 } },
+  {
+    $project: {
+      clienteId: 1,
+      total: 1,
+      productos: {
+        $filter: {
+          input: "$productos",
+          as: "prod",
+          cond: { $eq: ["$$prod.nombre", "Laptop"] }
+        }
+      }
+    }
+  }
+])
+
+----
+
+6.- Escribe una consulta para encontrar todos los usuarios de la colección usuarios que dominen exactamente 3 tecnologías.
+  db.usuarios.find({
+  tecnologias: { $size: 3 }
+})
+
+
+7.-Escribe una consulta utilizando el operador $expr para encontrar todos los registros de la colección productos cuyo stock sea igual a 0
+
+  db.productos.find({
+  $expr: { $eq: ["$stock", 0] }
+})
+
+
+8.-Si ejecutas la consulta db.pedidos.find({ "productos.nombre": "Laptop", "productos.cantidad": 2 }), ¿qué pasaría con el pedido _id: 1 de tu dataset y por qué? ¿Cómo se soluciona?
+db.pedidos.find({
+  productos: { $elemMatch: { nombre: "Laptop", cantidad: 1 } }
+})
+
+9.-A partir de la colección ventas, genera un reporte agrupado que muestre el monto total vendido por mes (numérico), independientemente de la categoría del producto.
+  db.ventas.aggregate([
+  {
+    $group: {
+      _id: { $month: "$fecha" },
+      totalMes: { $sum: "$monto" }
+    }
+  }
+])
+
+  10.-Trae todos los documentos de la colección usuarios, pero mediante la proyección de un find, oculta por completo el campo correo y exclusivamente el campo pais que se encuentra dentro del subdocumento direccion.
+db.usuarios.find(
+  {},
+  { correo: 0, "direccion.pais": 0 }
+)
+
+
+
+
+  
+
+
+
+
+  
