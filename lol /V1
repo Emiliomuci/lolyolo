@@ -1,0 +1,156 @@
+Implementa una funciona que export los resultados de búsqueda a un diccionario JSON con texto,score y distancia: Esta es la base: 
+# =========================================================
+# IMPORTS
+# =========================================================
+
+import json  # <-- ¡No olvides este import!
+import faiss
+from sentence_transformers import SentenceTransformer
+import numpy as np
+
+# =========================================================
+# MODELO
+# =========================================================
+
+model = SentenceTransformer("all-MiniLM-L6-v2")
+
+# =========================================================
+# DATASET INICIAL
+# =========================================================
+
+base = [
+    "gato doméstico pequeño",
+    "perro guardián grande",
+    "felino salvaje africano",
+    "ave tropical colorida",
+    "pez marino rápido",
+    "coche deportivo rápido",
+    "vehículo eléctrico moderno",
+    "bicicleta urbana ligera",
+    "camión de carga pesado",
+    "motocicleta de carreras",
+    "pizza italiana tradicional",
+    "sushi japonés fresco",
+    "hamburguesa americana clásica",
+    "ensalada saludable verde",
+    "postre dulce de chocolate",
+    "computadora portátil moderna",
+    "teléfono inteligente avanzado",
+    "servidor empresarial seguro",
+    "base de datos distribuida",
+    "aplicación web interactiva",
+    "banco financiero internacional",
+    "banco de madera parque",
+    "ratón inalámbrico computadora",
+    "ratón pequeño gris",
+    "galaxia espiral distante",
+    "planeta rocoso habitable",
+    "filosofía existencial moderna",
+]
+
+
+# =========================================================
+# EMBEDDING Y AUXILIARES
+# =========================================================
+
+
+def embedding(texto):
+    vector = model.encode(texto)
+    return vector.astype("float32")
+
+
+def construir_indice(base):
+    vectores = np.array([embedding(texto) for texto in base])
+    dimension = vectores.shape[1]
+    index = faiss.IndexFlatL2(dimension)
+    index.add(vectores)
+    return index, vectores
+
+
+def calcular_score(distancia):
+    return 1 / (1 + distancia)
+
+
+def buscar(query, base, index, k=5):
+    q = embedding(query).reshape(1, -1)
+    distancias, indices = index.search(q, k)
+
+    resultados = []
+    for j, i in enumerate(indices[0]):
+        distancia = float(distancias[0][j])
+        score = calcular_score(distancia)
+
+        resultados.append(
+            {
+                "texto": base[i],
+                "distancia": distancia,
+                "score": score,
+                "indice": int(i),
+            }
+        )
+    return resultados
+
+
+def buscar_filtrado(query, base, index, umbral=0.3, k=5):
+    resultados = buscar(query, base, index, k)
+    return [r for r in resultados if r["score"] >= umbral]
+
+
+# =========================================================
+# CLASE PRINCIPAL
+# =========================================================
+
+
+class BuscadorSemantico:
+
+    def __init__(self, base):
+        self.base = base
+        self.index, self.vectores = construir_indice(base)
+
+    def buscar(self, query, k=5):
+        return buscar(query, self.base, self.index, k)
+
+    def buscar_filtrado(self, query, umbral=0.3, k=5):
+        return buscar_filtrado(query, self.base, self.index, umbral, k)
+
+    def agregar(self, texto):
+        self.base.append(texto)
+        self.index, self.vectores = construir_indice(self.base)
+
+    # =========================================================
+    # TU NUEVO MÉTODO DE EXPORTACIÓN JSON (CORREGIDO)
+    # =========================================================
+    def buscar_a_json(self, query, k=5, archivo_salida=None):
+        """ Realiza la búsqueda y devuelve un string en formato JSON con texto, score y distancia. """
+        resultados = self.buscar(query, k=k)
+
+        resultados_limpios = [
+            {
+                "texto": r["texto"],
+                "score": r["score"],
+                "distancia": r["distancia"],
+            }
+            for r in resultados
+        ]
+
+        salida = {"resultados": resultados_limpios}
+
+        if archivo_salida:
+            with open(archivo_salida, "w", encoding="utf-8") as f:
+                json.dump(salida, f, ensure_ascii=False, indent=4)
+
+        return json.dumps(salida, ensure_ascii=False, indent=4)
+
+
+# =========================================================
+# PRUEBA DEL SISTEMA
+# =========================================================
+
+sistema = BuscadorSemantico(base)
+
+print("\n===== BÚSQUEDA EXPORTADA A JSON STR =====\n")
+json_response = sistema.buscar_a_json("felino", k=2)
+print(json_response)
+
+# Descomenta la siguiente línea si quieres probar la escritura en disco:
+# sistema.buscar_a_json("vehículo rápido", k=3, archivo_salida="resultados.json")
