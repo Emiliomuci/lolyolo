@@ -1,0 +1,51 @@
+Pregunta 1
+Enunciado: Encuentra los nombres de las personas que trabajen con alguien que usa la tecnología "Neo4j".
+
+Respuesta:
+
+Cypher
+MATCH (p1:Persona)-[:TRABAJA_CON]->(p2:Persona)-[:USA_TECNOLOGIA]->(t1:Tecnologia {nombre: "Neo4j"})
+RETURN p1.nombre AS Persona
+Pregunta 2
+Enunciado: Muestra a las personas junto con el número total de tecnologías que usan en la base de datos.
+
+Respuesta:
+
+Cypher
+MATCH (p:Persona)-[:USA_TECNOLOGIA]->(t:Tecnologia)
+RETURN p.nombre AS Persona, count(t) AS numeroTecnologia
+Pregunta 3
+Enunciado: Encuentra parejas de personas distintas que trabajen dentro de la misma empresa, mostrando sus nombres y el nombre de dicha empresa.
+
+Respuesta:
+
+Cypher
+MATCH (p1:Persona)-[:TRABAJA_EN]->(e:Empresa)<-[:TRABAJA_EN]-(p2:Persona)
+WHERE p1 <> p2
+RETURN p1.nombre AS Persona1, p2.nombre AS Persona2, e.nombre AS Empresa
+Pregunta 4
+Enunciado: Encuentra los nombres de aquellas personas que gestionan proyectos en los que no participan directamente como integrantes.
+
+Respuesta:
+
+Cypher
+MATCH (p:Persona)-[:GESTIONA]->(pr:Proyecto)
+WHERE NOT (p)-[:PARTICIPA_EN]->(pr)
+RETURN p.nombre AS Persona
+Pregunta 5
+Enunciado: Obtén el nombre de todos los proyectos junto con el total acumulado de las horas invertidas por las personas que participan en ellos.
+
+Respuesta:
+
+Cypher
+MATCH (p:Persona)-[r:PARTICIPA_EN]->(pr:Proyecto)
+RETURN pr.nombre AS Proyecto, sum(r.horas) AS TotalHoras
+Pregunta 6
+Enunciado: Encuentra los nombres de las ciudades donde viven personas que trabajan específicamente para la empresa "TechCorp".
+
+Respuesta:
+
+Cypher
+MATCH (p:Persona)-[:VIVE_EN]->(c:Ciudad)
+MATCH (p)-[:TRABAJA_EN]->(e:Empresa {nombre: "TechCorp"})
+RETURN DISTINCT c.nombre AS Ciudad
