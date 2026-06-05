@@ -1,0 +1,136 @@
+Aquí tienes el cuestionario de examen resuelto con la sintaxis exacta de MongoDB, listo para copiar y pegar directamente:
+
+---
+
+### Pregunta 1
+
+**Enunciado:** Sistema donde los productos tienen atributos diferentes dependiendo del proveedor. ¿Qué tipo de base de datos se debe utilizar?
+
+**Respuesta:**
+Base de datos NoSQL Documental (o Orientada a Documentos).
+
+---
+
+### Pregunta 2
+
+**Enunciado:** Inserta un documento en la colección `productos` con los siguientes datos: nombre: "Tablet X", precio: 600, categoria: "electronica", stock: 40, marca: "TechPro".
+
+**Respuesta:**
+
+```javascript
+db.productos.insertOne({
+  nombre: "Tablet X",
+  precio: 600,
+  categoria: "electronica",
+  stock: 40,
+  marca: "TechPro"
+})
+
+```
+
+---
+
+### Pregunta 3
+
+**Enunciado:** Consulta los productos de la categoría "electronica" mostrando únicamente los campos nombre y precio.
+
+**Respuesta:**
+
+```javascript
+db.productos.find(
+  { categoria: "electronica" },
+  { nombre: 1, precio: 1 }
+)
+
+```
+
+---
+
+### Pregunta 4
+
+**Enunciado:** Actualiza el stock del producto "Tablet X" para que su nuevo valor sea 35.
+
+**Respuesta:**
+
+```javascript
+db.productos.updateOne(
+  { nombre: "Tablet X" },
+  { $set: { stock: 35 } }
+)
+
+```
+
+---
+
+### Pregunta 5
+
+**Enunciado:** Calcula el stock total acumulado por cada categoría utilizando el framework de agregación (aggregation pipeline).
+
+**Respuesta:**
+
+```javascript
+db.productos.aggregate([
+  {
+    $group: {
+      _id: "$categoria",
+      stockTotal: { $sum: "$stock" }
+    }
+  }
+])
+
+```
+
+---
+
+### Pregunta 6
+
+**Enunciado:** Crea un índice simple para el campo "categoria" en la colección de productos.
+
+**Respuesta:**
+
+```javascript
+db.productos.createIndex({ categoria: 1 })
+
+```
+
+---
+
+### Pregunta 7
+
+**Enunciado:** Crea un índice compuesto que combine los campos "categoria" y "precio" en la colección de productos.
+
+**Respuesta:**
+
+```javascript
+db.productos.createIndex({ categoria: 1, precio: 1 })
+
+```
+
+---
+
+### Pregunta 8
+
+**Enunciado:** Ejecuta un plan de explicación (explain) para evaluar el rendimiento de una consulta que busca productos por la categoría "electronica".
+
+**Respuesta:**
+
+```javascript
+db.productos.find({ categoria: "electronica" }).explain("executionStats")
+
+```
+
+---
+
+### Pregunta 9
+
+**Enunciado:** Realiza una consulta general sobre la colección de productos que devuelva la lista completa pero incluyendo exclusivamente los campos nombre y precio.
+
+**Respuesta:**
+
+```javascript
+db.productos.find(
+  {},
+  { nombre: 1, precio: 1, _id: 0 }
+)
+
+```
