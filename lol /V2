@@ -1,0 +1,234 @@
+1.-Ordenar por score descendente 
+def buscar(query, base, index, k=5):
+    # ... (código previo igual)
+    resultados.append({
+        "texto": base[i],
+        "distancia": distancia,
+        "score": score,
+        "indice": int(i)
+    })
+    
+    # Añadir esta línea antes del return:
+    resultados.sort(key=lambda x: x["score"], reverse=True)
+    return resultados
+----
+
+2.- Umbral dinámico mediante score promedio
+def buscar_filtrado(query, base, index, k=5):
+    resultados = buscar(query, base, index, k)
+    
+    # Cálculo dinámico del umbral
+    if not resultados: return []
+    scores = [r["score"] for r in resultados]
+    umbral_dinamico = sum(scores) / len(scores)
+    
+    filtrados = [
+        r for r in resultados 
+        if r["score"] >= umbral_dinamico
+    ]
+    return filtrados
+
+----
+3.-Análisis de scores altos incorrectos:
+Los scores altos pueden producir resultados incorrectos principalmente por:
+
+Polisemia/Ambigüedad: Palabras con múltiples significados (ej. "banco"). Si el contexto en el dataset es financiero y la query es sobre muebles, el score será alto por la palabra, pero el sentido será erróneo.
+
+Falta de contexto: Queries muy cortas de una sola palabra que coinciden vectorialmente con conceptos diferentes pero léxicamente similares.
+
+Sesgo del modelo: El modelo all-MiniLM-L6-v2 puede sobreestimar la relación entre conceptos que suelen aparecer juntos en su entrenamiento, aunque no sean sinónimos.
+----
+
+4.-Comparación IndexFlatL2 vs IndexFlatIP
+IndexFlatL2: Mide la distancia Euclidiana (línea recta entre vectores). Un valor de 0 indica identidad total. Es sensible a la magnitud de los vectores.
+
+IndexFlatIP: Mide el Producto Interno (Inner Product). Si los vectores están normalizados, equivale a la similitud de coseno.
+
+Diferencia: L2 busca "cercanía" en el espacio, mientras que IP busca "direccionalidad" o alineación. En búsqueda semántica, IP suele ser más robusto para capturar la intención si los embeddings están normalizados.
+
+5.- Devolver índice original
+# Dentro del bucle for j, i in enumerate(indices[0]):
+# Asegurarse de incluir la clave "indice" que referencia a la posición en 'base'
+resultados.append({
+    "texto": base[i],
+    "indice_original": int(i), # Esta es la posición real en la lista 'base'
+    "score": score
+})
+
+6.-Imprimir distancia FAISS
+def buscar(query, base, index, k=5):
+    # ... (código de búsqueda)
+    for j, i in enumerate(indices[0]):
+        distancia = float(distancias[0][j])
+        print(f"Texto: {base[i]} | Distancia FAISS: {distancia}") 
+        # ... (resto de la función)
+
+7.- Mini sistema semántico completo:
+
+import os
+import logging
+import numpy as np
+import faiss
+from sentence_transformers import SentenceTransformer
+
+# =========================================================
+# LOGGING CONFIGURATION
+# =========================================================
+# Configuramos el logging para rastrear cada operación del sistema en la consola
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s - [%(levelname)s] - %(message)s",
+    datefmt="%H:%M:%S"
+)
+
+# =========================================================
+# CLASE PRINCIPAL: SISTEMA SEMÁNTICO COMPLETO
+# =========================================================
+class MiniSistemaSemantico:
+    def __init__(self, modelo_name="all-MiniLM-L6-v2"):
+        """Inicializa el modelo de embeddings y prepara las estructuras."""
+        logging.info(f"Cargando modelo de embeddings: {modelo_name}...")
+        self.model = SentenceTransformer(modelo_name)
+        self.base_textos = []
+        self.index = None
+        logging.info("Sistema listo y en espera de datos.")
+
+    def _generar_embedding(self, texto):
+        """Genera y normaliza el vector para el texto dado."""
+        vector = self.model.encode(texto)
+        return vector.astype("float32")
+
+    def registrar_dataset(self, lista_textos):
+        """Carga una lista de textos y construye el índice FAISS desde cero."""
+        logging.info(f"Registrando un dataset de {len(lista_textos)} elementos...")
+        self.base_textos = list(lista_textos)
+        
+        # Generar la matriz de vectores
+        vectores = np.array([self._generar_embedding(t) for t in self.base_textos])
+        dimension = vectores.shape[1]
+        
+        # Usamos IndexFlatL2 para distancias Euclidianas
+        self.index = faiss.IndexFlatL2(dimension)
+        self.index.add(vectores)
+        logging.info(f"Índice FAISS IndexFlatL2 construido con dimensión: {dimension}")
+
+    def agregar_documento(self, texto):
+        """Inserta un único documento nuevo dinámicamente."""
+        logging.info(f"Agregando nuevo texto: '{texto}'")
+        vector = self._generar_embedding(texto).reshape(1, -1)
+        
+        if self.index is None:
+            self.index = faiss.IndexFlatL2(vector.shape[1])
+            
+        self.index.add(vector)
+        self.base_textos.append(texto)
+        logging.info("Documento indexado con éxito.")
+
+    def buscar_y_filtrar(self, query, umbral=0.3, k=5):
+        """Realiza la búsqueda, calcula scores, ordena y filtra por umbral."""
+        logging.info(f"Ejecutando búsqueda para la query: '{query}' (Umbral: {umbral})")
+        
+        if self.index is None or len(self.base_textos) == 0:
+            logging.warning("El índice está vacío. No se puede buscar.")
+            return []
+
+        # Codificar la query
+        q_vector = self._generar_embedding(query).reshape(1, -1)
+        
+        # Buscar en FAISS (Devuelve distancias y posiciones físicas del índice)
+        distancias, indices = self.index.search(q_vector, min(k, len(self.base_textos)))
+        
+        resultados = []
+        for j, idx in enumerate(indices[0]):
+            if idx == -1: continue # Por si FAISS devuelve menos resultados de los pedidos
+            
+            distancia = float(distancias[0][j])
+            # Fórmula de conversión estándar: Score inversamente proporcional a la distancia
+            score = 1 / (1 + distancia)
+            
+            # Filtrado por umbral semántico
+            if score >= umbral:
+                resultados.append({
+                    "id_original": int(idx),
+                    "texto": self.base_textos[idx],
+                    "distancia_l2": round(distancia, 4),
+                    "score_semantico": round(score, 4)
+                })
+        
+        # Ordenamiento explícito descendente por Score Semántico
+        resultados.sort(key=lambda x: x["score_semantico"], reverse=True)
+        logging.info(f"Búsqueda finalizada. Encontrados {len(resultados)} resultados que superan el umbral.")
+        return resultados
+
+    # =========================================================
+    # PERSISTENCIA BÁSICA (GUARDAR Y CARGAR)
+    # =========================================================
+    def guardar_sistema(self, ruta_faiss="index.faiss", ruta_textos="textos.txt"):
+        """Guarda el estado del índice FAISS y los textos planos a disco."""
+        if self.index is None:
+            logging.error("No hay índice construido para guardar.")
+            return
+            
+        # 1. Guardar el índice binario de FAISS
+        faiss.write_index(self.index, ruta_faiss)
+        # 2. Guardar los textos emparejados correspondientes
+        with open(ruta_textos, "w", encoding="utf-8") as f:
+            for texto in self.base_textos:
+                f.write(texto.strip() + "\n")
+                
+        logging.info(f"Sistema guardado exitosamente en '{ruta_faiss}' y '{ruta_textos}'.")
+
+    def cargar_sistema(self, ruta_faiss="index.faiss", ruta_textos="textos.txt"):
+        """Recupera el índice y los textos desde el disco duro."""
+        if not os.path.exists(ruta_faiss) or not os.path.exists(ruta_textos):
+            logging.error("Archivos de persistencia no encontrados.")
+            return False
+            
+        # 1. Cargar índice FAISS
+        self.index = faiss.read_index(ruta_faiss)
+        # 2. Cargar la lista de textos
+        with open(ruta_textos, "r", encoding="utf-8") as f:
+            self.base_textos = [linea.strip() for linea in f.readlines()]
+            
+        logging.info(f"Sistema restaurado desde el disco. {len(self.base_textos)} elementos cargados.")
+        return True
+
+# =========================================================
+# DEMOSTRACIÓN COMPLETA DE EJECUCIÓN
+# =========================================================
+if __name__ == "__main__":
+    # Dataset Inicial de Pruebas
+    dataset_inicial = [
+        "coche deportivo rápido",
+        "vehículo eléctrico moderno",
+        "computadora portátil moderna",
+        "banco financiero internacional",
+        "banco de madera parque"
+    ]
+
+    # 1. Instanciación y Carga de Datos
+    sistema = MiniSistemaSemantico()
+    sistema.registrar_dataset(dataset_inicial)
+
+    # 2. Añadir dinámicamente un dato más
+    sistema.agregar_documento("motocicleta de carreras veloz")
+
+    # 3. Realizar una búsqueda filtrada
+    print("\n--- EJECUTANDO BÚSQUEDA ---")
+    resultados = sistema.buscar_y_filtrar(query="un transporte muy veloz", umbral=0.35, k=3)
+    for r in resultados:
+        print(f"[{r['score_semantico']}] {r['texto']} (Pos: {r['id_original']})")
+
+    # 4. Probar persistencia (Guardar a disco)
+    print("\n--- PROBANDO PERSISTENCIA ---")
+    sistema.guardar_sistema()
+
+    # 5. Crear una nueva instancia vacía y recuperar el estado anterior
+    print("\n--- SIMULANDO REINICIO DEL SISTEMA ---")
+    nuevo_sistema = MiniSistemaSemantico()
+    if nuevo_sistema.cargar_sistema():
+        # Volver a buscar en el sistema clonado/recuperado
+        resultados_post_carga = nuevo_sistema.buscar_y_filtrar(query="un transporte muy veloz", umbral=0.35, k=3)
+        print("Resultados tras restaurar sesión de disco:")
+        for r in resultados_post_carga:
+            print(f"[{r['score_semantico']}] {r['texto']}")
