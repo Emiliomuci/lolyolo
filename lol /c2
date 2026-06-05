@@ -1,0 +1,150 @@
+Aquí tienes las 10 preguntas de examen adaptadas al estilo y camino lógico de tu profesor para Neo4j (Cypher), listas para copiar y pegar con sus respuestas exactas:
+
+---
+
+### Pregunta 1
+
+**Enunciado:** Encuentra los nombres de las personas que son amigas de alguien que trabaja como "manager" en cualquier empresa.
+
+**Respuesta:**
+
+```cypher
+MATCH (p1:Persona)-[:AMIGO_DE]->(p2:Persona)-[r:TRABAJA_EN]->(:Empresa)
+WHERE r.rol = "manager"
+RETURN DISTINCT p1.nombre AS Persona
+
+```
+
+---
+
+### Pregunta 2
+
+**Enunciado:** Obtén el nombre de las empresas junto con el promedio de edad de los empleados que trabajan en ellas.
+
+**Respuesta:**
+
+```cypher
+MATCH (p:Persona)-[:TRABAJA_EN]->(e:Empresa)
+RETURN e.nombre AS Empresa, avg(p.edad) AS EdadPromedio
+
+```
+
+---
+
+### Pregunta 3
+
+**Enunciado:** Encuentra los nombres de las personas que viven en "Madrid" pero que NO trabajan en la empresa "TechCorp".
+
+**Respuesta:**
+
+```cypher
+MATCH (p:Persona)-[:VIVE_EN]->(:Ciudad {nombre: "Madrid"})
+WHERE NOT (p)-[:TRABAJA_EN]->(:Empresa {nombre: "TechCorp"})
+RETURN p.nombre AS Persona
+
+```
+
+---
+
+### Pregunta 4
+
+**Enunciado:** Lista los nombres de los proyectos en los que participan personas que estudiaron en la universidad "UPM".
+
+**Respuesta:**
+
+```cypher
+MATCH (u:Universidad {nombre: "UPM"})<-[:ESTUDIO_EN]-(p:Persona)-[:PARTICIPA_EN]->(pr:Proyecto)
+RETURN DISTINCT pr.nombre AS Proyecto
+
+```
+
+---
+
+### Pregunta 5
+
+**Enunciado:** Encuentra los pares de personas (nombre1 y nombre2) que viven en la misma ciudad y que además son amigas directas (sin importar la dirección de la amistad). Evita duplicados y emparejamientos consigo mismo.
+
+**Respuesta:**
+
+```cypher
+MATCH (p1:Persona)-[:VIVE_EN]->(c:Ciudad)<-[:VIVE_EN]-(p2:Persona)
+WHERE id(p1) < id(p2) AND (p1)-[:AMIGO_DE]-(p2)
+RETURN p1.nombre AS Persona1, p2.nombre AS Persona2, c.nombre AS Ciudad
+
+```
+
+---
+
+### Pregunta 6
+
+**Enunciado:** Devuelve los nombres de las tecnologías junto con el total de horas invertidas en proyectos por las personas que usan dicha tecnología.
+
+**Respuesta:**
+
+```cypher
+MATCH (t:Tecnologia)<-[:USA_TECNOLOGIA]-(p:Persona)-[r:PARTICIPA_EN]->(:Proyecto)
+RETURN t.nombre AS Tecnologia, sum(r.horas) AS TotalHorasTecnologia
+
+```
+
+---
+
+### Pregunta 7
+
+**Enunciado:** Encuentra el nombre de la persona que tiene la relación de amistad más intensa registrada desde el año 2019 en adelante (inclusive). Devuelve su nombre y la intensidad.
+
+**Respuesta:**
+
+```cypher
+MATCH (:Persona)-[r:AMIGO_DE]->(p:Persona)
+WHERE r.since >= 2019
+RETURN p.nombre AS Persona, r.intensidad AS Intensidad
+ORDER BY r.intensidad DESC
+LIMIT 1
+
+```
+
+---
+
+### Pregunta 8
+
+**Enunciado:** Muestra los nombres de las personas que tienen asignado el rol de "dev" y que además usan la tecnología "Neo4j".
+
+**Respuesta:**
+
+```cypher
+MATCH (t:Tecnologia {nombre: "Neo4j"})<-[:USA_TECNOLOGIA]-(p:Persona)-[r:TRABAJA_EN]->(:Empresa)
+WHERE r.rol = "dev"
+RETURN p.nombre AS Persona
+
+```
+
+---
+
+### Pregunta 9
+
+**Enunciado:** Encuentra los nombres de las personas que están a una distancia de exactamente 2 saltos de amistad de "Ana" (amigos de sus amigos), excluyendo a la propia Ana.
+
+**Respuesta:**
+
+```cypher
+MATCH (ana:Persona {nombre: "Ana"})-[:AMIGO_DE*2]->(amigoDeAmigo:Persona)
+WHERE amigoDeAmigo <> ana
+RETURN DISTINCT amigoDeAmigo.nombre AS AmigoDeAmigo
+
+```
+
+---
+
+### Pregunta 10
+
+**Enunciado:** Calcula el número total de proyectos en los que participa cada persona. Deben aparecer todas las personas de la base de datos, incluso si tienen 0 proyectos asociados (usa OPTIONAL MATCH).
+
+**Respuesta:**
+
+```cypher
+MATCH (p:Persona)
+OPTIONAL MATCH (p)-[:PARTICIPA_EN]->(pr:Proyecto)
+RETURN p.nombre AS Persona, count(pr) AS TotalProyectos
+
+```
